@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRON LOG — Gym Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e0e;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --accent: #e8ff47;
+    --accent-dim: #b8cc30;
+    --red: #ff4747;
+    --text: #f0f0f0;
+    --text-dim: #666;
+    --text-muted: #3a3a3a;
+    --font-display: 'Bebas Neue', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --font-body: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    padding-bottom: 4rem;
+  }
+
+  /* grain overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.4;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 2.5rem 2.5rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: 'IRON';
+    position: absolute;
+    right: -0.5rem;
+    top: -1rem;
+    font-family: var(--font-display);
+    font-size: 12rem;
+    color: var(--surface2);
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+    letter-spacing: -0.02em;
+  }
+  .header-left h1 {
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 8vw, 5.5rem);
+    line-height: 0.9;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+  .header-left h1 span { color: var(--accent); }
+  .header-left p {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    margin-top: 0.5rem;
+    text-transform: uppercase;
+  }
+  .streak-badge {
+    background: var(--accent);
+    color: #0e0e0e;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    padding: 0.4rem 1rem;
+    letter-spacing: 0.05em;
+    position: relative;
+    z-index: 1;
+    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  }
+  .streak-badge small {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.1em;
+    opacity: 0.7;
+  }
+
+  /* ── Layout ── */
+  .main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 2.5rem;
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 2rem;
+  }
+  @media (max-width: 800px) {
+    .main { grid-template-columns: 1fr; padding: 1.5rem; }
+    .header { padding: 1.5rem; }
+    .header::before { font-size: 6rem; }
+  }
+
+  /* ── Section labels ── */
+  .section-label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Today card ── */
+  .today-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 1.75rem;
+    margin-bottom: 2rem;
+  }
+  .today-date {
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    line-height: 1;
+    color: var(--text-dim);
+    margin-bottom: 1.25rem;
+  }
+  .today-date strong { color: var(--text); }
+
+  .checkin-btn {
+    width: 100%;
+    padding: 1.25rem;
+    background: var(--accent);
+    color: #0e0e0e;
+    border: none;
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    clip-path: polygon(12px 0%, 100% 0%, calc(100% - 12px) 100%, 0% 100%);
+    transition: transform 0.1s, background 0.2s;
+    position: relative;
+  }
+  .checkin-btn:hover { background: #f5ff70; transform: scale(1.01); }
+  .checkin-btn:active { transform: scale(0.99); }
+  .checkin-btn.checked {
+    background: var(--surface2);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    clip-path: none;
+  }
+  .checkin-btn.checked::after {
+    content: ' ✓';
+  }
+
+  /* Workout type selector */
+  .workout-types {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+    margin: 1rem 0;
+  }
+  .wtype {
+    padding: 0.6rem 0.4rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .wtype:hover { border-color: var(--accent); color: var(--accent); }
+  .wtype.active { background: var(--accent); color: #0e0e0e; border-color: var(--accent); }
+
+  /* Notes */
+  .notes-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    padding: 0.75rem;
+    resize: none;
+    height: 60px;
+    margin-top: 0.75rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .notes-input:focus { border-color: var(--accent); }
+  .notes-input::placeholder { color: var(--text-muted); }
+
+  /* ── Calendar heatmap ── */
+  .heatmap-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    margin-top: 0.75rem;
+  }
+  .day-label {
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    color: var(--text-muted);
+    text-align: center;
+    letter-spacing: 0.05em;
+    padding-bottom: 4px;
+  }
+  .heat-cell {
+    aspect-ratio: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    position: relative;
+    cursor: default;
+    transition: transform 0.1s;
+  }
+  .heat-cell.hit { background: var(--accent); border-color: var(--accent-dim); }
+  .heat-cell.hit.push { background: #ff8c47; border-color: #cc6a30; }
+  .heat-cell.hit.pull { background: #47b8ff; border-color: #2090cc; }
+  .heat-cell.hit.legs { background: #c847ff; border-color: #9a30cc; }
+  .heat-cell.hit.cardio { background: #ff4747; border-color: #cc2a2a; }
+  .heat-cell.hit.full { background: var(--accent); }
+  .heat-cell.today-cell { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .heat-cell.future { opacity: 0.2; }
+  .heat-cell:not(.future):hover { transform: scale(1.15); z-index: 2; }
+  .heat-cell-date {
+    position: absolute;
+    bottom: 2px;
+    right: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.45rem;
+    color: rgba(255,255,255,0.4);
+    line-height: 1;
+  }
+  .heat-cell.hit .heat-cell-date { color: rgba(0,0,0,0.5); }
+
+  /* Month label */
+  .month-label {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+    margin: 1.25rem 0 0.25rem;
+  }
+
+  /* ── Stats sidebar ── */
+  .sidebar { display: flex; flex-direction: column; gap: 1.25rem; }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 1.25rem;
+  }
+  .stat-number {
+    font-family: var(--font-display);
+    font-size: 3.5rem;
+    line-height: 1;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+  }
+  .stat-label-text {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 0.25rem;
+  }
+  .stat-sub {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 0.5rem;
+  }
+
+  /* Progress bar */
+  .prog-bar {
+    height: 4px;
+    background: var(--border);
+    margin-top: 0.75rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.6s cubic-bezier(0.16,1,0.3,1);
+  }
+
+  /* Weekly goal */
+  .week-dots {
+    display: flex;
+    gap: 6px;
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .week-dot {
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    color: var(--text-muted);
+    letter-spacing: 0;
+  }
+  .week-dot.done { background: var(--accent); border-color: var(--accent); color: #0e0e0e; font-weight: 500; }
+  .week-dot.today-dot { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Log list */
+  .log-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+  .log-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    background: var(--surface2);
+    border-left: 3px solid var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+  .log-item.push { border-color: #ff8c47; }
+  .log-item.pull { border-color: #47b8ff; }
+  .log-item.legs { border-color: #c847ff; }
+  .log-item.cardio { border-color: #ff4747; }
+  .log-date { color: var(--text-dim); flex-shrink: 0; }
+  .log-type { color: var(--text); text-transform: uppercase; letter-spacing: 0.08em; }
+  .log-note { color: var(--text-muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log-del {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.8rem;
+    padding: 0 0.2rem;
+    flex-shrink: 0;
+  }
+  .log-del:hover { color: var(--red); }
+
+  /* empty state */
+  .empty {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    padding: 1rem 0;
+    font-style: italic;
+  }
+
+  /* ── Motivational banner ── */
+  .motto {
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+    padding: 1.5rem 2.5rem;
+    border-top: 1px solid var(--border);
+    margin-top: 1rem;
+    line-height: 1;
+  }
+  .motto span { color: var(--accent); }
+
+  /* ── Animations ── */
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+  }
+  .popped { animation: pop 0.3s ease; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .fade-up { animation: fadeUp 0.4s ease forwards; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <h1>IRON<br><span>LOG</span></h1>
+    <p>Gym Habit Tracker — 2025/26</p>
+  </div>
+  <div class="streak-badge" id="streak-badge">
+    <small>Current Streak</small>
+    <span id="streak-num">0</span> DAYS
+  </div>
+</div>
+
+<div class="main">
+  <!-- Left column -->
+  <div>
+    <!-- Today -->
+    <div class="section-label">Today's Session</div>
+    <div class="today-card">
+      <div class="today-date" id="today-display"></div>
+
+      <div class="workout-types" id="wtype-grid">
+        <button class="wtype active" data-type="full">Full Body</button>
+        <button class="wtype" data-type="push">Push</button>
+        <button class="wtype" data-type="pull">Pull</button>
+        <button class="wtype" data-type="legs">Legs</button>
+        <button class="wtype" data-type="cardio">Cardio</button>
+        <button class="wtype" data-type="other">Other</button>
+      </div>
+
+      <textarea class="notes-input" id="notes-input" placeholder="Any notes? Weight PR, felt strong, skipped..."></textarea>
+      <button class="checkin-btn" id="checkin-btn" onclick="checkIn()">LOG SESSION</button>
+    </div>
+
+    <!-- Heatmap -->
+    <div class="section-label">Year at a Glance</div>
+    <div id="heatmap"></div>
+
+    <!-- Recent log -->
+    <div class="section-label" style="margin-top:2rem">Recent Sessions</div>
+    <div class="log-list" id="log-list"></div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+
+    <div class="stat-card">
+      <div class="stat-number" id="total-sessions">0</div>
+      <div class="stat-label-text">Total Sessions</div>
+      <div class="stat-sub" id="sessions-sub">This year</div>
+      <div class="prog-bar"><div class="prog-fill" id="year-prog" style="width:0%"></div></div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-number" id="best-streak">0</div>
+      <div class="stat-label-text">Best Streak</div>
+      <div class="stat-sub">Days in a row</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="section-label" style="margin-bottom:0.5rem">This Week</div>
+      <div class="week-dots" id="week-dots"></div>
+      <div class="stat-sub" id="week-sub" style="margin-top:0.75rem">0 / 4 sessions</div>
+      <div class="prog-bar" style="margin-top:0.5rem"><div class="prog-fill" id="week-prog" style="width:0%"></div></div>
+    </div>
+
+    <div class="stat-card">
+      <div class="section-label" style="margin-bottom:0.5rem">Workout Split</div>
+      <div id="split-bars"></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="motto" id="motto-text">NO<br>DAYS <span>OFF.</span></div>
+
+<script>
+// ── Storage ───────────────────────────────────────────────────────────────────
+const KEY = 'ironlog_v1';
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+function save(data) { localStorage.setItem(KEY, JSON.stringify(data)); }
+
+let sessions = load(); // [{date:'2025-04-18', type:'push', note:'...'}]
+let selectedType = 'full';
+
+// ── Date helpers ──────────────────────────────────────────────────────────────
+function today() { return new Date().toISOString().slice(0, 10); }
+function fmt(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  return d.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' });
+}
+function dayOfWeek(dateStr) { return new Date(dateStr + 'T12:00:00').getDay(); } // 0=Sun
+
+// ── Check-in ──────────────────────────────────────────────────────────────────
+function checkIn() {
+  const t = today();
+  if (sessions.find(s => s.date === t)) return; // already done
+  const note = document.getElementById('notes-input').value.trim();
+  sessions.unshift({ date: t, type: selectedType, note });
+  save(sessions);
+  document.getElementById('notes-input').value = '';
+  render();
+}
+
+// ── Streaks ───────────────────────────────────────────────────────────────────
+function calcStreaks() {
+  if (!sessions.length) return { current: 0, best: 0 };
+  const dates = [...new Set(sessions.map(s => s.date))].sort().reverse();
+  let current = 0, best = 0, streak = 0;
+  const t = today();
+  let prev = null;
+
+  for (let i = 0; i < dates.length; i++) {
+    const d = new Date(dates[i] + 'T12:00:00');
+    if (prev === null) {
+      // must be today or yesterday to count as current
+      const diff = (new Date(t + 'T12:00:00') - d) / 86400000;
+      if (diff > 1) { best = Math.max(best, 1); break; }
+      streak = 1;
+    } else {
+      const diff = (new Date(prev + 'T12:00:00') - d) / 86400000;
+      if (diff === 1) streak++;
+      else { best = Math.max(best, streak); streak = 1; }
+    }
+    prev = dates[i];
+    if (i === 0 || (new Date(t + 'T12:00:00') - new Date(dates[0] + 'T12:00:00')) / 86400000 <= 1) {
+      current = streak;
+    }
+    best = Math.max(best, streak);
+  }
+  // re-compute current properly
+  current = 0;
+  let check = new Date(t + 'T12:00:00');
+  for (let i = 0; i < 365; i++) {
+    const ds = check.toISOString().slice(0,10);
+    if (dates.includes(ds)) { current++; check.setDate(check.getDate()-1); }
+    else break;
+  }
+  return { current, best };
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render() {
+  const t = today();
+  const todayDone = !!sessions.find(s => s.date === t);
+
+  // Today display
+  const now = new Date();
+  document.getElementById('today-display').innerHTML =
+    `<strong>${now.toLocaleDateString('en-GB',{weekday:'long'})}</strong><br>${now.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}`;
+
+  // Check-in button
+  const btn = document.getElementById('checkin-btn');
+  if (todayDone) {
+    btn.textContent = 'SESSION LOGGED';
+    btn.classList.add('checked');
+  } else {
+    btn.textContent = 'LOG SESSION';
+    btn.classList.remove('checked');
+  }
+
+  // Streaks
+  const { current, best } = calcStreaks();
+  document.getElementById('streak-num').textContent = current;
+  document.getElementById('best-streak').textContent = best;
+
+  // Motivational motto
+  const mottos = [
+    ['NO<br>DAYS', 'OFF.'],
+    ['EARN<br>YOUR', 'REST.'],
+    ['SHOW<br>UP', 'DAILY.'],
+    ['BUILD<br>THE', 'HABIT.'],
+    ['LIFT<br>OR', 'QUIT.'],
+  ];
+  const m = mottos[Math.floor(Math.random() * mottos.length)];
+  document.getElementById('motto-text').innerHTML = `${m[0]}<br><span>${m[1]}</span>`;
+
+  // Total sessions
+  const total = [...new Set(sessions.map(s => s.date))].length;
+  document.getElementById('total-sessions').textContent = total;
+  const yearGoal = 200;
+  document.getElementById('sessions-sub').textContent = `Goal: ${yearGoal} sessions/year`;
+  document.getElementById('year-prog').style.width = Math.min(100, (total / yearGoal) * 100) + '%';
+
+  // This week (Mon–Sun)
+  renderWeek(t);
+
+  // Heatmap
+  renderHeatmap(t);
+
+  // Split
+  renderSplit();
+
+  // Log list
+  renderLog();
+}
+
+function renderWeek(t) {
+  const now = new Date(t + 'T12:00:00');
+  const dow = now.getDay(); // 0=Sun
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - (dow === 0 ? 6 : dow - 1));
+
+  const days = ['M','T','W','T','F','S','S'];
+  const dots = document.getElementById('week-dots');
+  const dateDates = [...new Set(sessions.map(s => s.date))];
+  dots.innerHTML = '';
+  let weekHits = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const ds = d.toISOString().slice(0,10);
+    const hit = dateDates.includes(ds);
+    const isToday = ds === t;
+    const isFuture = d > now;
+    if (hit) weekHits++;
+    const dot = document.createElement('div');
+    dot.className = `week-dot${hit?' done':''}${isToday?' today-dot':''}`;
+    dot.style.opacity = isFuture ? '0.3' : '1';
+    dot.textContent = days[i];
+    dots.appendChild(dot);
+  }
+  const goal = 4;
+  document.getElementById('week-sub').textContent = `${weekHits} / ${goal} sessions`;
+  document.getElementById('week-prog').style.width = Math.min(100, (weekHits / goal) * 100) + '%';
+}
+
+function renderHeatmap(t) {
+  const container = document.getElementById('heatmap');
+  container.innerHTML = '';
+  const dateDates = {};
+  sessions.forEach(s => { dateDates[s.date] = s.type; });
+
+  // Show last 3 months
+  const months = [];
+  const now = new Date(t + 'T12:00:00');
+  for (let m = 2; m >= 0; m--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - m, 1);
+    months.push({ year: d.getFullYear(), month: d.getMonth() });
+  }
+
+  for (const { year, month } of months) {
+    const label = document.createElement('div');
+    label.className = 'month-label';
+    label.textContent = new Date(year, month, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    container.appendChild(label);
+
+    const grid = document.createElement('div');
+    grid.className = 'heatmap-grid';
+
+    // Day headers
+    ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(d => {
+      const lbl = document.createElement('div');
+      lbl.className = 'day-label';
+      lbl.textContent = d;
+      grid.appendChild(lbl);
+    });
+
+    const firstDay = new Date(year, month, 1);
+    const startDow = firstDay.getDay(); // 0=Sun
+    const offset = startDow === 0 ? 6 : startDow - 1; // Mon=0
+
+    for (let i = 0; i < offset; i++) {
+      const blank = document.createElement('div');
+      grid.appendChild(blank);
+    }
+
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    for (let day = 1; day <= daysInMonth; day++) {
+      const ds = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      const cell = document.createElement('div');
+      cell.className = 'heat-cell';
+      const type = dateDates[ds];
+      if (type) cell.classList.add('hit', type);
+      if (ds === t) cell.classList.add('today-cell');
+      const cellDate = new Date(ds + 'T12:00:00');
+      if (cellDate > now && ds !== t) cell.classList.add('future');
+      cell.title = type ? `${fmt(ds)} — ${type.toUpperCase()}` : fmt(ds);
+
+      const dateLabel = document.createElement('div');
+      dateLabel.className = 'heat-cell-date';
+      dateLabel.textContent = day;
+      cell.appendChild(dateLabel);
+      grid.appendChild(cell);
+    }
+
+    container.appendChild(grid);
+  }
+}
+
+function renderSplit() {
+  const types = ['full','push','pull','legs','cardio','other'];
+  const colors = { full:'#e8ff47', push:'#ff8c47', pull:'#47b8ff', legs:'#c847ff', cardio:'#ff4747', other:'#888' };
+  const counts = {};
+  types.forEach(t => counts[t] = 0);
+  sessions.forEach(s => { if (counts[s.type] !== undefined) counts[s.type]++; });
+  const total = Object.values(counts).reduce((a,b) => a+b, 0) || 1;
+
+  const el = document.getElementById('split-bars');
+  el.innerHTML = '';
+  types.forEach(type => {
+    if (!counts[type]) return;
+    const pct = Math.round(counts[type] / total * 100);
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem';
+    row.innerHTML = `
+      <div style="font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;width:48px;flex-shrink:0">${type}</div>
+      <div style="flex:1;height:3px;background:var(--border)">
+        <div style="height:100%;width:${pct}%;background:${colors[type]};transition:width 0.5s"></div>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);width:28px;text-align:right">${counts[type]}</div>
+    `;
+    el.appendChild(row);
+  });
+  if (!total || total === 0) el.innerHTML = '<div class="empty">No sessions yet</div>';
+}
+
+function renderLog() {
+  const el = document.getElementById('log-list');
+  el.innerHTML = '';
+  const recent = sessions.slice(0, 10);
+  if (!recent.length) {
+    el.innerHTML = '<div class="empty">No sessions logged yet. Hit the gym!</div>';
+    return;
+  }
+  recent.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = `log-item ${s.type} fade-up`;
+    div.style.animationDelay = `${i * 0.04}s`;
+    div.innerHTML = `
+      <span class="log-date">${fmt(s.date)}</span>
+      <span class="log-type">${s.type}</span>
+      <span class="log-note">${s.note || '—'}</span>
+      <button class="log-del" onclick="deleteSession('${s.date}')" title="Remove">✕</button>
+    `;
+    el.appendChild(div);
+  });
+}
+
+function deleteSession(date) {
+  sessions = sessions.filter(s => s.date !== date);
+  save(sessions);
+  render();
+}
+
+// ── Workout type selector ─────────────────────────────────────────────────────
+document.getElementById('wtype-grid').addEventListener('click', e => {
+  const btn = e.target.closest('.wtype');
+  if (!btn) return;
+  document.querySelectorAll('.wtype').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedType = btn.dataset.type;
+});
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
